@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+"""A股龙头股分析器 - 盘后分析，输出次日策略"""
+
 import akshare as ak
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta
 
 print("=" * 60)
 print("📈 A股龙头股分析报告")
@@ -10,11 +12,14 @@ print(f"📅 日期: {datetime.now().strftime('%Y-%m-%d')}")
 print("=" * 60)
 print()
 
-# 获取数据
+# 获取今日数据
 zt_df = ak.stock_zt_pool_em(date=datetime.now().strftime("%Y%m%d"))
 print(f"✅ 获取到 {len(zt_df)} 只涨停股票数据\n")
 
-# 连板统计
+# 获取昨日数据
+yesterday_df = ak.stock_zt_pool_em(date=(datetime.now() - timedelta(days=1)).strftime("%Y%m%d"))
+
+# 连板分布统计
 board_dist = {}
 for _, row in zt_df.iterrows():
     b = int(row.get('连板数', 0)) if pd.notna(row.get('连板数', 0)) else 0
@@ -27,6 +32,46 @@ print(f"涨停家数: {len(zt_df)}")
 print("连板分布:")
 for b in sorted(board_dist.keys(), reverse=True):
     print(f"  {b}板: {board_dist[b]:3d}只 {'█' * board_dist[b]}")
+print()
+
+# 连板晋级统计（必看）
+stats = {'首板': 0, '1进2': 0, '2进3': 0, '昨日1板数': 0, '昨日2板数': 0, '1进2成功率': 0, '2进3成功率': 0}
+
+for _, row in zt_df.iterrows():
+    boards = int(row.get('连板数', 0)) if pd.notna(row.get('连板数', 0)) else 0
+    if boards == 1: stats['首板'] += 1
+    elif boards == 2: stats['1进2'] += 1
+    elif boards == 3: stats['2进3'] += 1
+
+if yesterday_df is not None:
+    for _, row in yesterday_df.iterrows():
+        boards = int(row.get('连板数', 0)) if pd.notna(row.get('连板数', 0)) else 0
+        if boards == 1: stats['昨日1板数'] += 1
+        elif boards == 2: stats['昨日2板数'] += 1
+    
+    if stats['昨日1板数'] > 0:
+        stats['1进2成功率'] = round(stats['1进2'] / stats['昨日1板数'] * 100, 1)
+    if stats['昨日2板数'] > 0:
+        stats['2进3成功率'] = round(stats['2进3'] / stats['昨日2板数'] * 100, 1)
+
+print("-" * 60)
+print("📈 连板晋级统计（必看）")
+print("-" * 60)
+print(f"首板家数: {stats['首板']}只")
+print(f"1进2家数: {stats['1进2']}只 (昨日{stats['昨日1板数']}只首板，晋级率{stats['1进2成功率']}%)")
+print(f"2进3家数: {stats['2进3']}只 (昨日{stats['昨日2板数']}只2板，晋级率{stats['2进3成功率']}%)")
+
+if stats['昨日1板数'] > 0:
+    if stats['1进2成功率'] >= 30:
+        print("💡 1进2晋级率高，市场情绪好，积极参与")
+    elif stats['1进2成功率'] <= 15:
+        print("⚠️ 1进2晋级率低，市场情绪差，谨慎参与")
+
+if stats['昨日2板数'] > 0:
+    if stats['2进3成功率'] >= 50:
+        print("💡 2进3晋级率高，接力情绪好")
+    elif stats['2进3成功率'] <= 30:
+        print("⚠️ 2进3晋级率低，高位接力需回避")
 print()
 
 # 按行业分组
@@ -54,26 +99,17 @@ for industry, stocks in industry_map.items():
     followers = stocks_sorted[1:6]
     
     score = min(leader['boards'] * 20, 60) + min(len(stocks) * 5, 20)
-    if leader['amount'] > 100000000:
-        score += 10
-    if leader['first_time'] <= '093500':
-        score += 10
+    if leader['amount'] > 100000000: score += 10
+    if leader['first_time'] <= '093500': score += 10
     
-    # 生成策略
     boards = leader['boards']
-    if boards >= 5:
-        risk, action, note = "高", "谨慎接力", "高位股，只做放量分歧后回封"
-    elif boards == 4:
-        risk, action, note = "中高", "观察", "次日5板是道坎，需看情绪"
-    elif boards == 3:
-        risk, action, note = "中", "重点观察", "3进4是兵家必争之地"
-    elif boards == 2:
-        risk, action, note = "中低", "积极关注", "2进3是最佳参与点"
-    else:
-        risk, action, note = "低", "首板筛选", "观察次日1进2机会"
+    if boards >= 5: risk, action, note = "高", "谨慎接力", "高位股，只做放量分歧后回封"
+    elif boards == 4: risk, action, note = "中高", "观察", "次日5板是道坎"
+    elif boards == 3: risk, action, note = "中", "重点观察", "3进4是兵家必争之地"
+    elif boards == 2: risk, action, note = "中低", "积极关注", "2进3是最佳参与点"
+    else: risk, action, note = "低", "首板筛选", "观察次日1进2机会"
     
-    if len(stocks) >= 5:
-        note += " | 板块强度不错"
+    if len(stocks) >= 5: note += " | 板块强度不错"
     
     dragons.append({
         'industry': industry, 'leader': leader, 'followers': followers,

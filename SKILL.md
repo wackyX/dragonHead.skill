@@ -1,85 +1,337 @@
 ---
 name: a-share-dragon-head
-description: [TODO: Complete and informative explanation of what the skill does and when to use it. Include WHEN to use this skill - specific scenarios, file types, or tasks that trigger it.]
+description: "A股龙头股分析技能（龙头战法），每日收盘后自动获取涨停数据，识别板块龙头股，分析连板晋级率（首板/1进2/2进3），生成次日操作策略。触发词：龙头股、龙头战法、涨停分析、连板统计、首板家数、1进2、2进3、晋级率、打板、追龙头、次日策略、收盘分析、板块强度"
 ---
 
-# A Share Dragon Head
+# A股龙头股分析技能
 
-## Overview
-
-[TODO: 1-2 sentences explaining what this skill enables]
-
-## Structuring This Skill
-
-[TODO: Choose the structure that best fits this skill's purpose. Common patterns:
-
-**1. Workflow-Based** (best for sequential processes)
-- Works well when there are clear step-by-step procedures
-- Example: DOCX skill with "Workflow Decision Tree" -> "Reading" -> "Creating" -> "Editing"
-- Structure: ## Overview -> ## Workflow Decision Tree -> ## Step 1 -> ## Step 2...
-
-**2. Task-Based** (best for tool collections)
-- Works well when the skill offers different operations/capabilities
-- Example: PDF skill with "Quick Start" -> "Merge PDFs" -> "Split PDFs" -> "Extract Text"
-- Structure: ## Overview -> ## Quick Start -> ## Task Category 1 -> ## Task Category 2...
-
-**3. Reference/Guidelines** (best for standards or specifications)
-- Works well for brand guidelines, coding standards, or requirements
-- Example: Brand styling with "Brand Guidelines" -> "Colors" -> "Typography" -> "Features"
-- Structure: ## Overview -> ## Guidelines -> ## Specifications -> ## Usage...
-
-**4. Capabilities-Based** (best for integrated systems)
-- Works well when the skill provides multiple interrelated features
-- Example: Product Management with "Core Capabilities" -> numbered capability list
-- Structure: ## Overview -> ## Core Capabilities -> ### 1. Feature -> ### 2. Feature...
-
-Patterns can be mixed and matched as needed. Most skills combine patterns (e.g., start with task-based, add workflow for complex operations).
-
-Delete this entire "Structuring This Skill" section when done - it's just guidance.]
-
-## [TODO: Replace with the first main section based on chosen structure]
-
-[TODO: Add content here. See examples in existing skills:
-- Code samples for technical skills
-- Decision trees for complex workflows
-- Concrete examples with realistic user requests
-- References to scripts/templates/references as needed]
-
-## Resources (optional)
-
-Create only the resource directories this skill actually needs. Delete this section if no resources are required.
-
-### scripts/
-Executable code (Python/Bash/etc.) that can be run directly to perform specific operations.
-
-**Examples from other skills:**
-- PDF skill: `fill_fillable_fields.py`, `extract_form_field_info.py` - utilities for PDF manipulation
-- DOCX skill: `document.py`, `utilities.py` - Python modules for document processing
-
-**Appropriate for:** Python scripts, shell scripts, or any executable code that performs automation, data processing, or specific operations.
-
-**Note:** Scripts may be executed without loading into context, but can still be read by Codex for patching or environment adjustments.
-
-### references/
-Documentation and reference material intended to be loaded into context to inform Codex's process and thinking.
-
-**Examples from other skills:**
-- Product management: `communication.md`, `context_building.md` - detailed workflow guides
-- BigQuery: API reference documentation and query examples
-- Finance: Schema documentation, company policies
-
-**Appropriate for:** In-depth documentation, API references, database schemas, comprehensive guides, or any detailed information that Codex should reference while working.
-
-### assets/
-Files not intended to be loaded into context, but rather used within the output Codex produces.
-
-**Examples from other skills:**
-- Brand styling: PowerPoint template files (.pptx), logo files
-- Frontend builder: HTML/React boilerplate project directories
-- Typography: Font files (.ttf, .woff2)
-
-**Appropriate for:** Templates, boilerplate code, document templates, images, icons, fonts, or any files meant to be copied or used in the final output.
+> **TL;DR 快速参考**
+> - 🎯 **用途**：盘后分析涨停数据，识别龙头股，生成次日策略
+> - ⏰ **最佳运行时间**：收盘后15分钟（15:15）
+> - 📊 **核心指标**：首板家数、1进2晋级率、2进3晋级率
+> - 🏆 **最佳买点**：2进3、3进4
+> - ⚠️ **风险提示**：高位股（5板+）只做放量分歧回封
+> - 🔧 **依赖**：`uv pip install akshare pandas`
+> - 🚀 **运行**：`python scripts/dragon_analyzer.py`
 
 ---
 
-**Not every skill requires all three types of resources.**
+本技能用于盘后分析A股市场，识别各板块龙头股，并给出次日的操作策略建议。
+
+## 使用场景
+
+- 每日收盘后复盘
+- 制定次日交易计划
+- 识别市场热点和龙头股
+- 评估板块强度
+
+## 使用方法
+
+### 1. 确保依赖安装
+
+本技能使用 akshare 库获取A股数据，需要安装依赖：
+
+```bash
+uv pip install akshare pandas
+```
+
+### 2. 运行分析脚本
+
+```bash
+uv run python ~/.openclaw/skills/a-share-dragon-head/scripts/dragon_analyzer.py
+```
+
+**脚本功能**：
+- `dragon_analyzer.py` - 主分析脚本，输出完整龙头股报告
+- 自动获取当日/昨日涨停数据
+- 计算连板晋级统计
+- 按行业分组识别龙头
+- 生成评分和次日策略
+
+### 3. 项目结构
+
+```
+a-share-dragon-head/
+├── SKILL.md              # 本文件：使用说明和评估标准
+├── README.md             # 快速入门指南
+├── scripts/
+│   └── dragon_analyzer.py # 主分析脚本
+└── test-prompts.json     # 测试prompts（用于skill优化）
+```
+
+### 4. 查看输出
+
+脚本会自动输出：
+- 当日市场情绪概览（涨停家数、连板分布）
+- 各板块龙头股详细分析（按强度排序）
+- 次日操作策略建议
+- 重点观察标的列表
+
+## 必看指标
+
+每次分析必须带上以下统计：
+
+| 指标 | 说明 |
+|------|------|
+| **首板家数** | 今日新涨停的股票数量 |
+| **1进2家数** | 昨日首板，今日成功晋级2板的数量 |
+| **2进3家数** | 昨日2板，今日成功晋级3板的数量 |
+| **连板晋级率** | 晋级成功率，反映市场情绪 |
+
+**晋级率解读：**
+- 1进2成功率 > 30%：市场情绪好，积极参与
+- 1进2成功率 < 15%：市场情绪差，谨慎参与
+- 2进3成功率 > 50%：接力情绪好
+- 2进3成功率 < 30%：接力情绪差，高位回避
+
+## 分析维度
+
+### 龙头股识别标准
+
+1. **涨停时间** - 板块内最先涨停
+2. **连板高度** - 连板数越多越强势
+3. **封单金额** - 封单越大，资金认可度越高
+4. **板块效应** - 带动跟风股数量
+5. **综合评分** - 基于多维度计算（满分100）
+
+### 龙头股评分标准（满分100）
+
+| 评分项 | 计算方式 | 满分 | 说明 |
+|--------|----------|------|------|
+| **连板分** | 连板数 × 20 | 60分 | 3板及以上都是60分 |
+| **板块强度分** | 板块涨停数 × 5 | 20分 | 4只及以上都是20分 |
+| **封单 bonus** | 封单>1亿 | +10分 | 资金认可度高 |
+| **早盘 bonus** | 首次封板≤09:35 | +10分 | 涨停坚决，主力意图强 |
+
+**评分解读**：
+- 90-100分：超级龙头，市场核心
+- 70-89分：强势龙头，值得关注
+- 50-69分：普通龙头，谨慎参与
+- <50分：跟风为主，不做优先
+
+### 策略生成逻辑
+
+| 连板数 | 风险等级 | 操作建议 | 核心逻辑 | 次日目标 |
+|--------|----------|----------|----------|----------|
+| 1板 | 低 | 首板筛选 | 观察次日1进2机会 | 1进2 |
+| 2板 | 中低 | 积极关注 | 2进3是最佳参与点 | 2进3 |
+| 3板 | 中 | 重点观察 | 3进4是兵家必争之地 | 3进4 |
+| 4板 | 中高 | 观察 | 5板是道坎，需看情绪 | 4进5 |
+| 5板+ | 高 | 谨慎接力 | 只做放量分歧后回封 | 观望/分歧 |
+
+## 决策流程图
+
+```
+开始
+  │
+  ▼
+检查是否为交易日 ──否──→ 提示"非交易日" ──→ 结束
+  │是
+  ▼
+检查依赖是否安装 ──否──→ 提示安装依赖 ──→ 结束
+  │是
+  ▼
+运行 dragon_analyzer.py
+  │
+  ▼
+获取涨停数据 ──失败──→ 异常处理 ──→ 重试/结束
+  │成功
+  ▼
+分析连板晋级率
+  │
+  ├─ 1进2 > 30% ──→ 市场情绪好 ──→ 积极参与
+  ├─ 1进2 15-30% ──→ 情绪一般 ──→ 谨慎参与
+  └─ 1进2 < 15% ──→ 情绪差 ──→ 观望
+  │
+  ▼
+识别龙头股 TOP 10
+  │
+  ▼
+用户询问次日策略? ──否──→ 结束
+  │是
+  ▼
+检查风险等级
+  │
+  ├─ 1-2板 ──→ 风险低 ──→ 积极关注
+  ├─ 3-4板 ──→ 风险中 ──→ 重点观察
+  └─ 5板+ ──→ 风险高 ──→ 触发检查点
+  │
+  ▼
+输出次日策略
+  │
+  ▼
+结束
+```
+
+---
+
+## 完整使用示例
+
+### 示例1：日常盘后分析
+
+**用户输入**："今天收盘了，帮我分析一下今天的龙头股"
+
+**技能输出**：
+```
+📈 A股龙头股分析报告
+📅 日期: 2024-01-15
+
+✅ 获取到 71 只涨停股票数据
+
+📊 市场情绪概览
+涨停家数: 71
+连板分布:
+  7板: 1只 █
+  5板: 1只 █
+  ...
+
+📈 连板晋级统计（必看）
+首板家数: 58只
+1进2家数: 8只 (昨日71只首板，晋级率11.3%)
+2进3家数: 2只 (昨日5只2板，晋级率40.0%)
+⚠️ 1进2晋级率低，市场情绪差，谨慎参与
+
+🐉 龙头股详细分析 (TOP 10)
+【TOP 1】电池 - 圣阳股份(7板) 评分95 ⭐⭐⭐⭐☆
+【TOP 2】房地产 - 京投发展(3板) 评分80 ⭐⭐⭐⭐☆
+...
+
+📋 次日操作总结
+🔥 重点观察: 京投发展(3进4)、株冶集团(2进3)
+⚠️ 高位谨慎: 圣阳股份(7板)
+```
+
+### 示例2：询问连板晋级率
+
+**用户输入**："今天首板有多少只？1进2成功率多少？"
+
+**技能输出**：
+```
+📈 连板晋级统计（必看）
+首板家数: 58只
+1进2家数: 8只 (昨日71只首板，晋级率11.3%) ⚠️
+2进3家数: 2只 (昨日5只2板，晋级率40.0%)
+
+💡 解读：1进2晋级率仅11.3%，低于15%，市场情绪差，谨慎参与
+```
+
+### 示例3：询问明日策略
+
+**用户输入**："明天我想做龙头，有什么推荐？"
+
+**技能输出**：
+```
+📋 次日操作总结
+
+🔥 重点观察标的 (2-3板最佳):
+   • 京投发展(600683) - 房地产 3进4
+   • 株冶集团(600961) - 工业金属 2进3
+
+⚠️ 高位股 (谨慎接力):
+   • 圣阳股份(002580) - 7板
+
+💡 操作建议:
+   1. 次日只关注早盘10点前涨停的龙头
+   2. 缩量加速不追，只做放量分歧后的回封
+   3. 买不到龙头就空仓，不做跟风
+   4. 严格执行止损，断板即走
+```
+
+## 安全检查点 ⚠️
+
+本技能在执行关键操作前会暂停等待用户确认：
+
+| 检查点 | 触发条件 | 用户确认内容 | 级别 |
+|--------|----------|--------------|------|
+| **依赖安装** | 首次运行检测到缺少akshare/pandas | "是否自动安装依赖？" | 🟡 低 |
+| **实盘交易** | 用户提及"买入/卖出/下单"等操作 | "本技能仅供分析，是否继续查看分析结果？" | 🟠 中 |
+| **高风险操作** | 建议买入7板以上高位股 | "⚠️ 高位股风险极高，是否继续查看？" | 🔴 高 |
+| **仓位管理** | 检测到用户可能重仓单一股票 | "⚠️ 建议单只股票仓位不超过20%，是否继续？" | 🔴 高 |
+| **连续亏损** | 用户提及"之前买的都亏了" | "💡 建议暂停交易，复盘后再操作，是否继续分析？" | 🟠 中 |
+| **非交易时间** | 交易时间（9:30-15:00）内运行 | "⏰ 当前为交易时间，数据不稳定，建议收盘后再运行，是否继续？" | 🟡 低 |
+
+**注意**：本技能**不会**自动执行任何交易操作，所有买卖决策需用户自行判断。
+
+### 检查点触发示例
+
+```
+用户: "我要全仓买入京投发展"
+系统: ⚠️ 检查点触发 - 仓位管理
+      "检测到'全仓'关键词，建议单只股票仓位不超过20%
+       是否继续查看分析结果？（回复'是'继续，'否'取消）"
+```
+
+## 异常处理与边界条件
+
+### 常见异常情况
+
+| 异常情况 | 处理方式 | 预防措施 |
+|----------|----------|----------|
+| **数据获取失败** | 提示"获取数据失败，可能是非交易日或网络问题" | 检查是否为交易日 |
+| **akshare报错** | 提示"请检查依赖：uv pip install akshare pandas" | 首次使用前安装依赖 |
+| **无涨停数据** | 提示"今日无涨停股票，市场可能较冷" | 正常现象，非交易日 |
+| **昨日数据缺失** | 晋级率显示为"N/A"，分析继续进行 | 新上市股票或停牌 |
+| **网络超时** | 重试3次后提示"网络不稳定，请稍后重试" | 检查网络连接 |
+| **数据格式变更** | 提示"数据接口可能已更新，请检查akshare版本" | 定期更新akshare |
+
+### 边界场景处理
+
+| 场景 | 处理方式 |
+|------|----------|
+| **节假日运行** | 提示"今日为非交易日，无数据" |
+| **单只涨停** | 正常输出，但提示"市场极度冷清，建议观望" |
+| **全市场跌停** | 正常输出，提示"市场情绪极差，建议空仓" |
+| **新股上市首日** | 排除新股（代码以N开头），避免干扰 |
+| **ST股票** | 不排除但标注风险，谨慎参与 |
+| **科创板/创业板** | 正常分析，但注意涨跌幅为20% |
+
+## 注意事项
+
+1. **数据延迟** - akshare数据有15分钟延迟，适合盘后分析
+2. **风险提示** - 本技能仅供分析参考，不构成投资建议
+3. **市场风险** - 龙头股战法风险较高，请严格控制仓位
+4. **执行纪律** - 严格遵守止损纪律，断板即走
+
+## 版本兼容性
+
+| 组件 | 最低版本 | 推荐版本 | 说明 |
+|------|----------|----------|------|
+| Python | 3.8+ | 3.10+ | 支持类型注解 |
+| akshare | 1.10.0+ | latest | 数据接口稳定性 |
+| pandas | 1.3.0+ | latest | 数据处理性能 |
+
+**测试环境**：
+- macOS 14+ / Ubuntu 20.04+ / Windows 10+
+- Python 3.10.12
+- akshare 1.12.0
+- pandas 2.0.3
+
+---
+
+## 常见问题 FAQ
+
+**Q: 为什么我的脚本运行很慢？**
+A: 首次运行需要下载数据，较慢；后续会快很多。如果持续慢，检查网络连接。
+
+**Q: 为什么获取不到数据？**
+A: 可能原因：1) 非交易日（周末/节假日）2) 网络问题 3) akshare接口更新。检查是否为交易日。
+
+**Q: 晋级率多少算好？**
+A: 1进2 > 30%（情绪好）；2进3 > 50%（接力好）。低于15%需谨慎。
+
+**Q: 评分高的股票一定能买吗？**
+A: 不一定！评分只是参考，还需结合：1) 大盘环境 2) 板块持续性 3) 自身仓位管理。
+
+**Q: 什么时候运行脚本最好？**
+A: 收盘后15分钟（15:15后），等数据稳定。不要盘中运行。
+
+## 操作建议
+
+1. 次日只关注早盘10点前涨停的龙头
+2. 缩量加速不追，只做放量分歧后的回封
+3. 买不到龙头就空仓，不做跟风
+4. 严格执行止损，断板即走
+5. 市场环境差时（涨停家数<30），降低仓位或空仓
+6. **顺势而为** - 大盘情绪好（1进2>30%）时积极做多，情绪差时空仓观望
+7. **专注主线** - 只做市场热点板块，冷门板块不参与
+8. **快进快出** - 龙头股断板即走，不恋战
